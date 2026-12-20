@@ -18,7 +18,7 @@ npm run dev
 构建静态网页：
 
 ```sh
-npm run build
+npm run build:pages
 ```
 
 推送到 `main` 后，GitHub Actions 会构建 `dist/` 并发布到 GitHub Pages。

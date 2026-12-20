@@ -1,0 +1,23 @@
+{
+  "name": "kitchen-master-chinese-minitool",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "check": "tsc --noEmit && node scripts/check-runtime.mjs",
+    "build": "npm run check && vite build && node scripts/copy-index.mjs",
+    "build:pages": "vite build && node scripts/copy-index.mjs"
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "6.2.0"
+  }
+}
