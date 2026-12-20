@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkOnboarding } from './onboarding-cases.mjs';
+import { checkSettings } from './settings-cases.mjs';
 import { checkEnding } from './ending-cases.mjs';
 import { checkHome, installHomeFixture } from './home-cases.mjs';
 import {checkLeaderboard} from './leaderboard-cases.mjs';
 import {checkAppearance} from './appearance-cases.mjs';
 import {checkOrderHud} from './order-hud-cases.mjs';
 
-const root = resolve('dist');
+const root = resolve(process.env.KITCHEN_TEST_BUILD || 'dist');
 const checks = resolve('checks');
 mkdirSync(checks, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'kitchen-live-check-'));
@@ -92,6 +93,9 @@ try {
     assert.deepEqual(errors,[]);
   } else if (process.argv.includes('--onboarding')) {
     await checkOnboarding({cdp,value,click,waitFor,sleep,checks});
+    assert.deepEqual(errors,[]);
+  } else if (process.argv.includes('--settings')) {
+    await checkSettings({cdp,value,click,waitFor,sleep,checks});
     assert.deepEqual(errors,[]);
   } else if (process.argv.includes('--ending')) {
     await checkEnding({cdp,value,click,waitFor,sleep,checks});

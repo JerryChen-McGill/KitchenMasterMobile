@@ -43,7 +43,7 @@ const chineseStationTypes: CookingStationType[] = [
 const chineseCookware: CookwareType[] = [
   { id: 'wok-pan', name: '炒锅', price: 45, description: '用于炒制菜品', compatibleStationTypes: ['wok'], visualAsset: './assets/wok-3d-cartoon.png', cookingTimeMultiplier: 1 },
   { id: 'boiling-pot', name: '煮锅', price: 30, description: '用于煮制菜品', compatibleStationTypes: ['boiling'], visualAsset: './assets/soup-pot-3d-cartoon.png', cookingTimeMultiplier: 1 },
-  { id: 'pressure-cooker', name: '高压锅', price: 120, description: '可当煮锅使用，烹饪时间减半；煮制菜品优先分配到空闲高压锅', compatibleStationTypes: ['boiling'], visualAsset: './assets/pressure-cooker-3d-cartoon.png', cookingTimeMultiplier: 0.5 },
+  { id: 'pressure-cooker', name: '高压锅', price: 120, description: '煮制时间减半，优先分配', compatibleStationTypes: ['boiling'], visualAsset: './assets/pressure-cooker-3d-cartoon.png', cookingTimeMultiplier: 0.5 },
 ];
 
 const chineseRecipes: Recipe[] = [

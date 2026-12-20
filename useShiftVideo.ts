@@ -36,7 +36,7 @@ function makeScene(portraits: Portraits) {
   }
   function label(value: string, x: number, y: number, size = 14, color = '#602b19', width = 360) {
     ctx.fillStyle = color;
-    ctx.font = 'bold ' + size + 'px sans-serif';
+    ctx.font = 'bold ' + size + 'px "Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(value,x,y,width);
   }
@@ -88,7 +88,7 @@ function dataURI(blob: Blob): Promise<string> {
   });
 }
 
-export function useShiftVideo(state: GameState, portraits: Portraits, sound: React.MutableRefObject<AudioContext>, bgmUrl: string, tap: React.MutableRefObject<AudioNode | null>) {
+export function useShiftVideo(state: GameState, portraits: Portraits, sound: React.MutableRefObject<AudioContext>, bgmUrl: string, tap: React.MutableRefObject<AudioNode | null>, inTutorial: boolean) {
   const [recordingMessage, message] = useState('');
   const [isSharingRecording, busy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -378,13 +378,13 @@ export function useShiftVideo(state: GameState, portraits: Portraits, sound: Rea
     message('');
   }
   useEffect(() => {
-    if (state.gameStatus === 'idle') return;
+    if (state.gameStatus === 'idle' || (inTutorial && !session.current)) return;
     const active = session.current ||= createSession();
-    const update = () => active.update(state);
+    const update = () => active.update(inTutorial ? { ...state, isPaused: true } : state);
     update();
     document.addEventListener('visibilitychange',update);
     return () => document.removeEventListener('visibilitychange',update);
-  },[state]);
+  },[state,inTutorial]);
   useEffect(() => () => session.current?.dispose(),[]);
   return {prepareMusic,resetVideo,recordingMessage,isSharingRecording,videoProgress,videoBusy,
     recordingStatus:ready?'ready':'unavailable',

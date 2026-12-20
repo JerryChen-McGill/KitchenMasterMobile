@@ -34,16 +34,19 @@ const customerPortraits: Record<CustomerType, string> = {
 };
 const GAME_AUDIO_VOLUME = 0.5;
 
-const getTutorialSteps = (language: Language) => [
-  { target: '.order-bubble, .order-status', title: tr('接订单', language), text: tr('点订单开始制作', language), requiresAction: true },
-  { target: '[data-tutorial="supplies"]', title: tr('采购食材', language), text: tr('采购3种食材', language), requiresAction: true },
-  { target: '[data-tutorial="recipes"]', title: tr('查看菜单', language), text: tr('点菜单看6道菜', language), requiresAction: true },
-  { target: '[data-tutorial="stoves"] .stove:not(.is-locked):not(.is-cooking):not(.is-done)', title: tr('使用灶台', language), text: tr('点灶台看3种锅', language), requiresAction: true },
-  { target: '.money', title: tr('资金目标', language), text: tr('经营目标是赚取更多资金', language), requiresAction: false },
-  { target: '.reputation', title: tr('人气规则', language), text: tr('人气过低会减少订单', language), requiresAction: false },
-  { target: '#pause', title: tr('暂停时间', language), text: tr('点暂停停止时间', language), requiresAction: true },
-  { target: '#settings', title: tr('游戏设置', language), text: tr('点设置', language), requiresAction: true },
-  { target: '[data-action="tutorial"]', title: tr('重看教程', language), text: tr('点游戏教程，随时重看', language), requiresAction: true },
+type TutorialStep = { target: string; title: string; text: string; kind: 'practice' | 'info' | 'finish' };
+type RoundConfirmation = 'restart' | 'tutorial';
+type TutorialReplay = { pausedState: GameState; resumePaused: boolean };
+
+const getTutorialSteps = (language: Language): TutorialStep[] => [
+  { target: '.order-bubble, .order-status', title: tr('接订单', language), text: tr('点订单开始制作', language), kind: 'practice' },
+  { target: '[data-tutorial="supplies"]', title: tr('采购食材', language), text: tr('采购3种食材', language), kind: 'practice' },
+  { target: '[data-tutorial="recipes"]', title: tr('查看菜单', language), text: tr('点菜单看6道菜', language), kind: 'practice' },
+  { target: '[data-tutorial="stoves"] .stove:not(.is-locked):not(.is-cooking):not(.is-done)', title: tr('使用灶台', language), text: tr('点灶台看3种锅', language), kind: 'practice' },
+  { target: '.money', title: tr('资金目标', language), text: tr('经营目标是赚取更多资金', language), kind: 'info' },
+  { target: '.reputation', title: tr('人气规则', language), text: tr('人气过低会减少订单', language), kind: 'info' },
+  { target: '#pause', title: tr('暂停时间', language), text: tr('点这里可暂停游戏', language), kind: 'practice' },
+  { target: '#settings', title: tr('重看教程', language), text: tr('可在设置里回看新手教程', language), kind: 'finish' },
 ];
 
 // 创建灶台数组 - 初始只有前INITIAL_STOVES个灶台已安装
@@ -93,8 +96,10 @@ export const useKitchenGame = () => {
   });
   
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
-  const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const wasPausedBeforeExitConfirm = useRef(false);
+  const tutorialActive = tutorialStep !== null;
+  const [tutorialReplay, setTutorialReplay] = useState<TutorialReplay | null>(null);
+  const [roundConfirmation, setRoundConfirmation] = useState<RoundConfirmation | null>(null);
+  const wasPausedBeforeConfirmation = useRef(false);
   const sortedRecipes = [...recipes].sort((a, b) => a.salePrice - b.salePrice);
   const [showHomepage, setShowHomepage] = useState(true);
   const [showResults, setShowResults] = useState(false);
@@ -125,10 +130,10 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
   const sounds = useKitchenSounds(isMuted, soundContextRef, recordTapRef);
   const shiftBellPlayed = useRef(false);
   useEffect(() => {
-    if (shiftBellPlayed.current || state.gameStatus !== 'playing' || state.isPaused || state.timeLeft > SHIFT_BELL_TIME || state.timeLeft <= 0) return;
+    if (tutorialActive || shiftBellPlayed.current || state.gameStatus !== 'playing' || state.isPaused || state.timeLeft > SHIFT_BELL_TIME || state.timeLeft <= 0) return;
     shiftBellPlayed.current = true;
     sounds.play('shift-bell');
-  }, [state.gameStatus, state.isPaused, state.timeLeft, sounds.play]);
+  }, [state.gameStatus, state.isPaused, state.timeLeft, sounds.play, tutorialActive]);
 
   const orderAudio = useRef(new Map<string, 'sale' | 'expired'>());
   const heardOrders = useRef(new Set<string>());
@@ -144,7 +149,7 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     if (sale) sounds.play('coin-earn');
     if (expired) sounds.play('customer-negative');
   }, [state, sounds.play]);
-  const video = useShiftVideo(state, customerPortraits, soundContextRef, chineseRestaurantBgm, recordTapRef);
+  const video = useShiftVideo(tutorialReplay?.pausedState ?? state, customerPortraits, soundContextRef, chineseRestaurantBgm, recordTapRef, tutorialActive);
   const poster = useResultPoster(state,language);
   const [isPublishingComment, setIsPublishingComment] = useState(false);
   const [commentMessage, setCommentMessage] = useState('');
@@ -408,6 +413,28 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     };
   };
 
+  const createShift = (forRestaurant: RestaurantConfig): GameState => {
+    const initialOrders: Order[] = [];
+    while (initialOrders.length < getMaxCustomers(100)) {
+      const order = createNewOrder(forRestaurant, initialOrders);
+      if (!order) break;
+      initialOrders.push(order);
+    }
+    return {
+      money: forRestaurant.initialMoney,
+      inventory: createInitialInventory(forRestaurant),
+      stoves: createStoves(forRestaurant),
+      cookwareInventory: createInitialCookwareInventory(forRestaurant),
+      activeOrders: initialOrders,
+      pendingDeliveries: [],
+      popularity: 100,
+      unavailableRecipeIds: [],
+      timeLeft: forRestaurant.gameDuration,
+      gameStatus: 'playing',
+      isPaused: false
+    };
+  };
+
   const startGame = (forRestaurantId: RestaurantId = restaurantId, showTutorial = showHomepage) => {
     commentGeneration.current++;
     commentBusy.current = false;
@@ -424,7 +451,8 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     const shouldShowTutorial = showTutorial;
     setShowHomepage(false);
     setShowResults(false);
-    setShowExitConfirm(false);
+    setRoundConfirmation(null);
+    setTutorialReplay(null);
     setIsSettingsOpen(false);
     setNotification(null);
     setIngredientHint(hint => ({ ...hint, ids: [] }));
@@ -447,32 +475,32 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
       bgm.pause();
       bgm.currentTime = 0;
     }
-    const initialOrders: Order[] = [];
-    while (initialOrders.length < getMaxCustomers(100)) {
-      const order = createNewOrder(forRestaurant, initialOrders);
-      if (!order) break;
-      initialOrders.push(order);
-    }
-    setState({
-      money: forRestaurant.initialMoney,
-      inventory: createInitialInventory(forRestaurant),
-      stoves: createStoves(forRestaurant),
-      cookwareInventory: createInitialCookwareInventory(forRestaurant),
-      activeOrders: initialOrders,
-      pendingDeliveries: [],
-      popularity: 100,
-      unavailableRecipeIds: [],
-      timeLeft: forRestaurant.gameDuration,
-      gameStatus: 'playing',
-      isPaused: false
-    });
+    setState(createShift(forRestaurant));
     setTutorialStep(shouldShowTutorial ? 0 : null);
   };
 
+  const clearTutorialFeedback = () => {
+    sounds.stop();
+    setNotification(null);
+    setIngredientHint(hint => ({ ...hint, ids: [] }));
+    setCookwareHintSequence(0);
+  };
+
+  const startTutorialReplay = () => {
+    if (roundConfirmation !== 'tutorial' || state.gameStatus !== 'playing' || tutorialActive) return;
+    setTutorialReplay({ pausedState: state, resumePaused: wasPausedBeforeConfirmation.current });
+    setRoundConfirmation(null);
+    clearTutorialFeedback();
+    setState(createShift(RESTAURANTS[restaurantId]));
+    setTutorialStep(0);
+  };
+
   const closeTutorial = () => {
-    // Tutorial actions use the real game state; discard that practice round
-    // and start a clean shift without reopening the guide.
-    startGame('chinese', false);
+    if (!tutorialReplay) { startGame(restaurantId, false); return; }
+    clearTutorialFeedback();
+    setState({ ...tutorialReplay.pausedState, isPaused: tutorialReplay.resumePaused });
+    setTutorialReplay(null);
+    setTutorialStep(null);
   };
 
   const takeRecipeOffMenu = (recipeId: string) => {
@@ -743,7 +771,8 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     // 如果未暂停，启动定时器
     timerRef.current = window.setInterval(() => {
       setState(prev => {
-        if (prev.timeLeft <= 0) {
+        if (prev.isPaused || prev.gameStatus !== 'playing') return prev;
+        if (prev.timeLeft <= 0 && !tutorialActive) {
           clearInterval(timerRef.current!); 
           bgmRef.current?.pause();
           return { ...prev, gameStatus: 'ended', timeLeft: Math.max(0, prev.timeLeft) }; 
@@ -850,7 +879,7 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
 
         return {
           ...prev, 
-          timeLeft: prev.timeLeft - 1, 
+          timeLeft: Math.max(0, prev.timeLeft - 1),
           stoves: finalStoves, 
           money: currentMoney, 
           popularity: newPopularity, 
@@ -861,7 +890,7 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
       });
     }, 1000);
     return () => clearInterval(timerRef.current!);
-  }, [state.gameStatus, state.isPaused]);
+  }, [state.gameStatus, state.isPaused, tutorialActive]);
 
 
 
@@ -875,15 +904,16 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     }
     return true;
   };
-  const requestExit = () => {
-    wasPausedBeforeExitConfirm.current = isSettingsOpen ? wasPausedBeforeSettingsRef.current : state.isPaused;
+  const requestRoundConfirmation = (confirmation: RoundConfirmation) => {
+    if (state.gameStatus !== 'playing' || tutorialActive || roundConfirmation) return;
+    wasPausedBeforeConfirmation.current = isSettingsOpen ? wasPausedBeforeSettingsRef.current : state.isPaused;
     setIsSettingsOpen(false);
-    setShowExitConfirm(true);
+    setRoundConfirmation(confirmation);
     setState(prev => ({ ...prev, isPaused: true }));
   };
-  const cancelExit = () => {
-    setShowExitConfirm(false);
-    setState(prev => ({ ...prev, isPaused: wasPausedBeforeExitConfirm.current }));
+  const cancelRoundConfirmation = () => {
+    setRoundConfirmation(null);
+    setState(prev => ({ ...prev, isPaused: wasPausedBeforeConfirmation.current }));
   };
   const returnHome = () => {
     commentGeneration.current++;
@@ -895,7 +925,7 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     heardOrders.current.clear();
     video.resetVideo();
     poster.resetPoster();
-    setShowExitConfirm(false); setShowResults(false); setIsSettingsOpen(false);
+    setRoundConfirmation(null); setTutorialReplay(null); setShowResults(false); setIsSettingsOpen(false);
     setTutorialStep(null); setNotification(null); setShowHomepage(true);
     setState(prev => ({ ...prev, gameStatus: 'idle', isPaused: false }));
   };
@@ -903,11 +933,11 @@ const [notification, setNotification] = useState<{msg: string, type: 'success' |
     state, restaurant, language, changeLanguage, ingredients, recipes, sortedRecipes,
     customerPortraits,
     bestBalance:bestRecord.bestBalance,recordLoading:bestRecord.recordLoading,recordSaved:bestRecord.recordSaved,
-    showHomepage, showResults, showExitConfirm, requestExit, cancelExit, returnHome,
+    showHomepage, showResults, roundConfirmation, requestRoundConfirmation, cancelRoundConfirmation, returnHome,
     startGame: () => { startGame('chinese'); },
     isSettingsOpen, openSettings, closeSettings, togglePause, isMuted, isBgmMuted,
     toggleSound: () => setIsMuted(value => !value), toggleBgm: () => setIsBgmMuted(value => !value),
-    restartTutorial: () => { startGame('chinese', true); },
+    startTutorialReplay, isTutorialReplay: tutorialReplay !== null,
     tutorialStep, tutorialSteps, closeTutorial,
     nextTutorial: () => { if (tutorialStep === tutorialSteps.length - 1) closeTutorial(); else setTutorialStep(step => (step || 0) + 1); },
     selloutAmount, selloutReady, confirmSellout, notification, ingredientHint, cookwareHintSequence,

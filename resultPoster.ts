@@ -38,7 +38,11 @@ export async function createResultPoster(balance:number,language:Language):Promi
   };
   const label=(value:string,x:number,y:number,size:number,color=palette.ink,weight=900)=>{
     ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font=weight+' '+size+'px "Microsoft YaHei","PingFang SC",sans-serif';ctx.fillText(value,x,y,920);
+    ctx.font=weight+' '+size+'px "Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';ctx.fillText(value,x,y,920);
+  };
+  const displayLabel=(value:string,x:number,y:number,size:number,color=palette.ink)=>{
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='oblique 400 '+size+'px "Smiley Sans","Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';ctx.fillText(value,x,y,920);
   };
   // Red and cream scallops frame the top like the restaurant shopfront.
   ctx.fillStyle=palette.wood;ctx.fillRect(0,0,1080,22);
@@ -55,9 +59,12 @@ export async function createResultPoster(balance:number,language:Language):Promi
   ctx.beginPath();ctx.ellipse(540,154,58,17,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#fff9e8';ctx.beginPath();ctx.arc(508,128,28,0,Math.PI*2);ctx.arc(540,110,34,0,Math.PI*2);ctx.arc(572,128,28,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(493,151);ctx.quadraticCurveTo(540,164,587,151);ctx.stroke();
-  label('厨房大师',540,245,78,palette.paper);
+  if (document.fonts && typeof document.fonts.load==='function') {
+    try { await document.fonts.load('oblique 400 78px "Smiley Sans"'); } catch {}
+  }
+  displayLabel('厨房大师',540,245,78,palette.paper);
   rounded(323,321,434,70,28,'#f3c66f','#9d5b2c',6);
-  label(language==='en'?'YOUR SHIFT RESULTS':'本局经营成绩',540,356,34,palette.ink,800);
+  displayLabel(language==='en'?'YOUR SHIFT RESULTS':'本局经营成绩',540,356,34,palette.ink);
 
   // Main balance plaque, with a warm double frame and restrained leaf ornaments.
   ctx.save();ctx.shadowColor='#59351c55';ctx.shadowBlur=24;ctx.shadowOffsetY=12;
@@ -96,7 +103,7 @@ export async function createResultPoster(balance:number,language:Language):Promi
   ctx.fillStyle='#fff3de';ctx.fillRect(0,1290,360,260);for(let row=0,y=1290;y<1550;y+=36,row++)for(let col=0,x=0;x<360;x+=36,col++){if((col+row)%2===0){ctx.fillStyle='#c95c42';ctx.fillRect(x,y,36,36);}}
   ctx.restore();
   rounded(264,1360,552,98,35,'#71371f','#e6b75b',7);rounded(279,1372,522,72,27,'#8b4727','#c88742',3);
-  label(language==='en'?'COME RUN THE KITCHEN!':'一起开店，比比余额！',540,1408,35,palette.paper,800);
+  displayLabel(language==='en'?'COME RUN THE KITCHEN!':'一起开店，比比余额！',540,1408,35,palette.paper);
   return canvas.toDataURL('image/jpeg',0.9);
 }
 

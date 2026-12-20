@@ -46,7 +46,7 @@ export function ingredientMarkup(item: Ingredient, stock: number, paused: boolea
   </article>`;
 }
 
-type ModalMode = 'menu' | 'dish-confirm' | 'settings' | 'station' | 'tutorial' | 'exit' | 'sellout' | 'results' | 'leaderboard' | null;
+type ModalMode = 'menu' | 'dish-confirm' | 'settings' | 'station' | 'tutorial' | 'tutorial-confirm' | 'exit' | 'sellout' | 'results' | 'leaderboard' | null;
 
 export class KichenBridge {
   private api: KitchenGame | null = null;
@@ -64,7 +64,6 @@ export class KichenBridge {
   private tutorialPurchased = new Set<IngredientId>();
   private tutorialMenuPeek = false;
   private tutorialStationPeek = false;
-  private tutorialSettingsPeek = false;
   private tutorialFeedback = '';
   private tutorialFeedbackTarget = '';
   private tutorialCompletedStep: number | null = null;
@@ -85,8 +84,6 @@ export class KichenBridge {
     this.element('timer').setAttribute('data-tutorial', 'timer');
     document.querySelectorAll('.money,.reputation').forEach(element => element.setAttribute('data-tutorial', 'stats'));
     this.element('pause').setAttribute('data-tutorial', 'timer');
-    this.element('money').parentElement!.setAttribute('data-tutorial-stat', 'money');
-    document.querySelector('.reputation')!.setAttribute('data-tutorial-stat', 'reputation');
     this.element('overlay').insertAdjacentHTML('afterbegin', `<div id="tutorial-highlight" class="tutorial-highlight" hidden aria-hidden="true">
       <svg class="tutorial-shade" viewBox="0 0 940 ${GAME_STAGE_HEIGHT}" preserveAspectRatio="none"><defs>
         <mask id="kitchen-tutorial-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="940" height="${GAME_STAGE_HEIGHT}">
@@ -125,7 +122,6 @@ export class KichenBridge {
     this.menuExpanded = false;
     this.tutorialMenuPeek = false;
     this.tutorialStationPeek = false;
-    this.tutorialSettingsPeek = false;
     this.tutorialFeedback = '';
     this.tutorialFeedbackTarget = '';
     this.tutorialCompletedStep = null;
@@ -146,20 +142,31 @@ export class KichenBridge {
     const stepIndex = api.tutorialStep;
     const step = api.tutorialSteps[stepIndex];
     const complete = this.tutorialCompletedStep === stepIndex;
-    const canAdvance = complete || step.requiresAction === false;
+    const canAdvance = complete || step.kind !== 'practice';
     const progress = stepIndex === 1 && !complete
       ? `<div class="tutorial-purchase-progress" role="status" aria-label="${tr('采购进度', api.language)}"><strong>${this.tutorialPurchased.size}/3</strong></div>`
       : '';
     const instruction = complete ? this.tutorialFeedback || tr('非常棒！', api.language) : step.text;
-    const actionText = canAdvance ? (stepIndex === api.tutorialSteps.length - 1 ? '完成' : '下一步') : '跳过';
-    const action = actionButton(tr(actionText, api.language), canAdvance ? 'next-tutorial' : 'skip-tutorial');
-    const heading = stepIndex === 0 ? '教程（不影响开局）' : '新手教程';
+    const startsGame = step.kind === 'finish';
+    const actionText = startsGame ? (api.isTutorialReplay ? '继续游戏' : '开始游戏') : canAdvance ? '下一步' : '跳过';
+    const action = actionButton(tr(actionText, api.language), canAdvance ? 'next-tutorial' : 'skip-tutorial', false, startsGame ? 'data-tutorial-start' : '');
+    const intro = stepIndex === 0 && !complete ? `${tr(api.isTutorialReplay ? '新手教程（保留本局进度）' : '新手教程（不影响开局）', api.language)} <span aria-hidden="true">·</span> ` : '';
+    const headingType = step.kind === 'info' ? '说明' : '任务';
+    const tasks = api.tutorialSteps.filter(item => item.kind !== 'info');
+    const taskProgress = step.kind !== 'info'
+      ? `<span class="tutorial-step-number">${tasks.indexOf(step) + 1}/${tasks.length}</span>`
+      : '';
     return `<section class="tutorial-panel" role="dialog" aria-modal="false" aria-labelledby="tutorial-panel-heading" aria-describedby="tutorial-task-instruction">
       <header class="tutorial-panel-header">
-        <h1 class="tutorial-panel-heading" id="tutorial-panel-heading">${tr(heading, api.language)}<span aria-hidden="true"> · </span>${tr('任务', api.language)} ${stepIndex + 1}/${api.tutorialSteps.length}</h1>
-        <button type="button" class="tutorial-close ui-press ui-focus" data-action="close-tutorial" aria-label="${tr('关闭指引', api.language)}">×</button>
+        <h1 class="tutorial-panel-heading" id="tutorial-panel-heading">
+          <span class="tutorial-hat" aria-hidden="true"></span>
+          <span class="tutorial-heading-label">${intro}${tr(headingType, api.language)}</span>
+          ${taskProgress}
+        </h1>
+        <button type="button" class="tutorial-close ui-press ui-focus" data-action="close-tutorial" aria-label="${tr('关闭指引', api.language)}">${icon('close')}</button>
       </header>
       <div class="tutorial-task-card">
+        <span class="tutorial-hat tutorial-hat-watermark" aria-hidden="true"></span>
         <h2 class="tutorial-task-title${complete ? ' is-success' : ''}" id="tutorial-task-instruction"${complete ? ' role="status"' : ''}>${escapeHTML(instruction)}</h2>
         ${progress}
       </div>
@@ -203,6 +210,11 @@ export class KichenBridge {
   private positionTutorial() {
     const api = this.api;
     if (!api || api.tutorialStep === null) return;
+    const panel = this.element('tutorial-panel');
+    const height = panel.offsetHeight;
+    if (this.activeMode === 'station') {
+      this.element('overlay').style.setProperty('--tutorial-panel-height', `${height}px`);
+    }
     const step = api.tutorialSteps[api.tutorialStep];
     const targets = Array.from(document.querySelectorAll<HTMLElement>(this.tutorialFeedbackTarget || step.target));
     if (!targets.length) return;
@@ -217,15 +229,13 @@ export class KichenBridge {
     Object.entries({ x:left, y:top, width:right-left, height:bottom-top }).forEach(([name,value]) => cutout.setAttribute(name, String(value)));
     const spotlight = this.element('tutorial-spotlight');
     Object.assign(spotlight.style, { left:`${left}px`, top:`${top}px`, width:`${right-left}px`, height:`${bottom-top}px` });
-    const panel = this.element('tutorial-panel');
-    panel.style.maxHeight = `${GAME_STAGE_HEIGHT - 48}px`;
-    const height = panel.offsetHeight;
     // Choose the side with room so the explanation never covers the area being taught.
     const below = GAME_STAGE_HEIGHT - bottom - 28 - 24;
     const above = top - 28 - 24;
-    let panelTop = below >= height || below >= above ? bottom + 28 : Math.max(24, top - 28 - height);
+    const aboveTarget = Math.max(24, top - 28 - height);
+    let panelTop = below < height && below < above ? aboveTarget : bottom + 28;
     const gameModal = this.element('modal');
-    if (!gameModal.hidden && ['station', 'settings'].includes(this.activeMode || '')) {
+    if (!gameModal.hidden && this.activeMode === 'station') {
       const modalBounds = gameModal.getBoundingClientRect();
       const modalTop = (modalBounds.top - stage.top) / scale;
       const modalBottom = (modalBounds.bottom - stage.top) / scale;
@@ -370,7 +380,11 @@ export class KichenBridge {
     const previous=this.previousHud;
     const newRound=state.gameStatus==='playing'&&previous&&(previous.status!=='playing'||state.timeLeft>previous.timeLeft);
     const animateHud=Boolean(previous&&!api.showHomepage&&state.gameStatus!=='idle'&&!newRound);
-    this.updateHudNumber(this.element('money'),state.money.toFixed(1),previous?state.money-previous.money:0,animateHud,true);
+    const amount = this.element('money');
+    const amountLabel = state.money.toFixed(1).replace(/\.0$/, '');
+    amount.parentElement?.classList.toggle('is-compact', amountLabel.length >= 6);
+    amount.closest('.money')?.setAttribute('aria-label', `${text('资金')} ￥${amountLabel}`);
+    this.updateHudNumber(amount,amountLabel,previous?state.money-previous.money:0,animateHud,true);
     const reputation = document.querySelector('.reputation');
     if (reputation) {
       const unavailableDishCount = state.unavailableRecipeIds?.length ?? 0;
@@ -396,15 +410,8 @@ export class KichenBridge {
         this.updateHudNumber(currentElement,currentLabel,previous?state.popularity-previous.popularity:0,animateHud);
       }
     }
-    const moneyStat = this.element('money').parentElement!;
-    const popularityStat = document.querySelector<HTMLElement>('.reputation')!;
-    [[moneyStat, api.tutorialStep === 4], [popularityStat, api.tutorialStep === 5]].forEach(([element, active]) => {
-      const stat = element as HTMLElement;
-      if (active) { stat.setAttribute('role', 'button'); stat.setAttribute('tabindex', '0'); stat.classList.add('tutorial-stat-active'); }
-      else { stat.removeAttribute('role'); stat.removeAttribute('tabindex'); stat.classList.remove('tutorial-stat-active'); }
-    });
     this.previousHud={money:state.money,popularity:state.popularity,timeLeft:state.timeLeft,status:state.gameStatus};
-    document.querySelector('.brand > span:last-child')!.textContent = language === 'en' ? 'Kitchen Master' : '厨房大师';
+    this.element('header-brand').setAttribute('alt', language === 'en' ? 'Kitchen Master' : '厨房大师');
     const pausePressed = state.isPaused;
     this.element('pause').innerHTML = icon(pausePressed ? 'play' : 'pause');
     this.element('pause').setAttribute('aria-pressed', String(pausePressed));
@@ -478,9 +485,9 @@ export class KichenBridge {
     toast.classList.toggle('is-neutral', showToast && api.notification?.type === 'neutral');
     let mode: ModalMode = this.localMode;
     if (api.showHomepage) mode = this.localMode === 'leaderboard' ? 'leaderboard' : null;
-    else if (api.showExitConfirm) mode = 'exit';
+    else if (api.roundConfirmation) mode = api.roundConfirmation === 'restart' ? 'exit' : 'tutorial-confirm';
     else if (api.showResults) mode = this.localMode === 'leaderboard' ? 'leaderboard' : 'results';
-    else if (api.tutorialStep !== null) mode = this.localMode === 'station' ? 'station' : this.tutorialSettingsPeek ? 'settings' : 'tutorial';
+    else if (api.tutorialStep !== null) mode = this.localMode === 'station' ? 'station' : 'tutorial';
     else if (api.state.gameStatus === 'ended') mode = 'sellout';
     else if (api.isSettingsOpen) mode = 'settings';
     this.renderInlineMenu(mode);
@@ -578,11 +585,13 @@ export class KichenBridge {
     if (overlay.parentElement !== parent) parent.appendChild(overlay);
     const changed = this.activeMode !== mode;
     const lessonAdvanced = api.tutorialStep !== this.renderedTutorialStep;
+    const roundConfirm = mode === 'exit' || mode === 'tutorial-confirm';
     this.activeMode = mode;
     overlay.classList.remove('menu-open');
+    overlay.classList.toggle('settings-open', mode === 'settings');
     overlay.classList.toggle('station-open', mode === 'station');
     overlay.classList.toggle('tutorial-open', tutorialActive);
-    overlay.classList.toggle('tutorial-settings-step', mode === 'settings' && api.tutorialStep === 8);
+    overlay.classList.toggle('round-confirm-open', roundConfirm);
     overlay.classList.toggle('round-end-open', mode === 'sellout' || mode === 'results' || mode === 'leaderboard');
     overlay.classList.toggle('sellout-open', mode === 'sellout');
     overlay.classList.toggle('results-open', mode === 'results');
@@ -594,6 +603,7 @@ export class KichenBridge {
     modal.style.maxHeight = '';
     modal.setAttribute('aria-labelledby',mode === 'leaderboard' ? 'board-title' : 'modal-title');
     if (mode === 'dish-confirm') modal.setAttribute('aria-describedby', 'dish-confirm-description');
+    else if (roundConfirm) modal.setAttribute('aria-describedby', 'round-confirm-description');
     else modal.removeAttribute('aria-describedby');
     const overlayOpen = Boolean(mode) || tutorialActive;
     overlay.classList.toggle('open', overlayOpen);
@@ -627,24 +637,63 @@ export class KichenBridge {
       }
       case 'settings': {
         title = text('游戏设置');
-        const settingsList = `<div class="settings-list">${actionButton(`${text('语言')}：${api.language === 'zh' ? '中文' : 'English'}`, 'language', false, `id="settings-language" data-kind="toggle" aria-pressed="true"`)}${actionButton(`${text('背景音乐')}：${text(api.isBgmMuted ? '已关闭' : '已开启')}`, 'bgm', false, `data-kind="toggle" aria-pressed="${!api.isBgmMuted}"`)}${actionButton(`${text('音效')}：${text(api.isMuted ? '已关闭' : '已开启')}`, 'sound', false, `data-kind="toggle" aria-pressed="${!api.isMuted}"`)}${actionButton(text('游戏教程'), 'tutorial')}${actionButton(text('重新开始'), 'exit', false, 'data-kind="danger"')}</div>`;
-        content = settingsList;
+        const settingsButton = (action: string, glyph: string, label: string, value?: string, enabled?: boolean) => {
+          const isSwitch = enabled !== undefined;
+          const labelHTML = escapeHTML(label);
+          const attributes = isSwitch ? `role="switch" aria-label="${labelHTML}" aria-checked="${enabled}"`
+            : action === 'language' ? 'id="settings-language"' : '';
+          return `<button type="button" class="logic-button ui-press ui-focus" data-action="${action}" ${attributes}>${icon(glyph)}<span class="settings-copy">${labelHTML}${value ? `：<span class="settings-value">${escapeHTML(value)}</span>` : ''}</span><span class="${isSwitch ? 'settings-switch' : 'settings-chevron'}" aria-hidden="true"></span></button>`;
+        };
+        const audioState = (enabled: boolean) => text(enabled ? '已开启' : '已关闭');
+        content = `<div class="settings-list">
+          <div class="settings-preferences">
+            ${settingsButton('language', 'globe', text('语言'), api.language === 'zh' ? '中文' : 'English')}
+            ${settingsButton('bgm', 'music', text('背景音乐'), audioState(!api.isBgmMuted), !api.isBgmMuted)}
+            ${settingsButton('sound', 'sound', text('音效'), audioState(!api.isMuted), !api.isMuted)}
+          </div>
+          <div class="settings-actions">
+            ${settingsButton('tutorial', 'gamepad', text('游戏教程'))}
+            ${settingsButton('exit', 'restart', text('重新开始'))}
+          </div>
+        </div>
+        <div class="settings-art" aria-hidden="true"><span class="tutorial-hat tutorial-hat-watermark"></span>${icon('utensils')}</div>`;
         break;
       }
       case 'station': {
         const stove = api.state.stoves.find(item => item.id === this.stationId);
         if (!stove) break;
-        title = `灶台 ${stove.id + 1}`;
+        title = `${text('灶台')} ${stove.id + 1}`;
         if (stove.isCooking || stove.isDone) {
           const recipe = api.recipes.find(item => item.id === stove.dishId);
           const order = api.state.activeOrders.find(item => item.dishId === stove.dishId);
-          content = `<article class="recipe">${img(recipe?.image || '')}<h2>${escapeHTML(recipe?.name)}</h2><p>${stove.isCooking ? `${text('制作中')} ${stove.timeRemaining}s` : text('已做好')}</p>${stove.isDone && order ? actionButton(text('上菜'), `serve:${order.id}`, api.state.isPaused) : ''}${actionButton(stove.isCooking ? '取消制作' : text('丢弃菜品'), `${stove.isCooking ? 'cancel' : 'discard'}:${stove.id}`, api.state.isPaused)}</article>`;
+          const status = stove.isCooking ? `${text('制作中')} ${stove.timeRemaining}s` : text('已做好');
+          const serve = stove.isDone && order ? actionButton(text('上菜'), `serve:${order.id}`, api.state.isPaused) : '';
+          const clear = actionButton(text(stove.isCooking ? '取消制作' : '丢弃菜品'), `${stove.isCooking ? 'cancel' : 'discard'}:${stove.id}`, api.state.isPaused);
+          content = `<article class="station-card station-dish-card">
+            <div class="station-card-body">${img(recipe?.image || '', 'station-card-image')}
+              <div class="station-card-copy"><h2>${escapeHTML(recipe?.name)}</h2><p class="station-stock">${escapeHTML(status)}</p></div>
+            </div>
+            <div class="station-footer">${serve}${clear}</div>
+          </article>`;
         } else {
-          content = `<p class="dialog-copy">选择锅具放在灶台上。已有锅具优先使用，换下的锅具保留在仓库。</p><div class="recipe-grid">${api.restaurant.cookwareTypes.map(pot => {
+          const cards = api.restaurant.cookwareTypes.map(pot => {
             const equipped = stove.cookwareId === pot.id;
             const stock = api.state.cookwareInventory[pot.id] || 0;
-            return `<article class="recipe">${img(pot.visualAsset)}<h2>${escapeHTML(pot.name)}</h2><p>${escapeHTML(pot.description)}</p><p>仓库 ×${stock}</p>${actionButton(equipped ? '已装备' : stock ? '放置' : `购买并放置 ￥${pot.price}`, `equip:${pot.id}`, equipped || api.state.isPaused || (!stock && api.state.money < pot.price))}</article>`;
-          }).join('')}</div>${stove.cookwareId ? actionButton('撤下当前锅具', `remove:${stove.id}`, api.state.isPaused) : ''}`;
+            const label = equipped ? text('使用中') : stock ? text('装备') : `${text('购买并装备')} ￥${pot.price}`;
+            const blocked = equipped || api.state.isPaused || (!stock && api.state.money < pot.price);
+            return `<article class="station-card${equipped ? ' is-equipped' : ''}" data-cookware="${escapeHTML(pot.id)}">
+              <div class="station-card-body">${img(pot.visualAsset, 'station-card-image')}
+                <div class="station-card-copy">
+                  <h2>${escapeHTML(pot.name)}</h2>
+                  <p class="station-card-description">${escapeHTML(pot.description)}</p>
+                  <p class="station-stock">${text('仓库')} ×${stock}</p>
+                </div>
+              </div>
+              ${actionButton(label, `equip:${pot.id}`, blocked)}
+            </article>`;
+          }).join('');
+          const remove = stove.cookwareId ? `<div class="station-footer">${actionButton(text('撤下当前锅具'), `remove:${stove.id}`, api.state.isPaused)}</div>` : '';
+          content = `<p class="station-help">${text('选择锅具。换下的锅具会存回仓库。')}</p><div class="station-cookware-grid">${cards}</div>${remove}`;
         }
         break;
       }
@@ -654,9 +703,19 @@ export class KichenBridge {
         break;
       }
       case 'exit':
-        title = text('确认重新开始？');
-        content = `<p class="dialog-copy">${text('重新开始后，本局进度将清空。')}</p>${actionButton(text('继续游戏'), 'close')}${actionButton(text('确认重新开始'), 'start')}`;
+      case 'tutorial-confirm': {
+        const restart = mode === 'exit';
+        title = text(restart ? '确认重新开始？' : '查看游戏教程？');
+        const copy = text(restart ? '重新开始后，本局进度将清空。' : '当前游戏已暂停。看完教程后，将从原进度继续。');
+        content = `<div class="tutorial-task-card round-confirm-copy">
+          <span class="tutorial-hat tutorial-hat-watermark" aria-hidden="true"></span>
+          <p id="round-confirm-description">${escapeHTML(copy)}</p>
+        </div><div class="round-confirm-actions">
+          ${actionButton(text('继续游戏'), 'close')}
+          ${actionButton(text(restart ? '确认重新开始' : '看教程'), restart ? 'start' : 'begin-tutorial-replay')}
+        </div>`;
         break;
+      }
       case 'sellout':
         title = text('仓库清仓');
         content = `<p class="dialog-copy">${text('剩余食材按半价折现')}</p>${this.balanceSummary()}<p class="ending-note">${text('清仓入账')} +￥${(api.selloutAmount || 0).toFixed(1)}${text('，已计入余额')}</p><div class="ending-actions">${actionButton(text(api.selloutReady ? '确认结算' : '正在清仓…'), 'settle', !api.selloutReady)}</div>`;
@@ -681,8 +740,15 @@ export class KichenBridge {
       }
     }
     if (mode !== 'tutorial' && mode !== null) {
-      this.element('modal-title').textContent = title;
+      const titleHat = mode === 'settings' ? '<span class="tutorial-hat settings-hat" aria-hidden="true"></span>'
+        : roundConfirm ? '<span class="tutorial-hat" aria-hidden="true"></span>' : '';
+      this.html('modal-title', `${titleHat}${escapeHTML(title)}`);
+      const settingsAction = mode === 'settings' && !changed && document.activeElement instanceof HTMLButtonElement
+        && modal.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
       this.html('modal-content', content);
+      if (settingsAction && !modal.contains(document.activeElement)) {
+        modal.querySelector<HTMLButtonElement>(`[data-action="${settingsAction}"]`)?.focus({ preventScroll: true });
+      }
     }
     if (tutorialActive) this.positionTutorial();
     (this.element('close-modal') as HTMLButtonElement).disabled = mode === 'sellout';
@@ -690,11 +756,10 @@ export class KichenBridge {
       tutorialPanel.querySelector<HTMLButtonElement>('[data-action="next-tutorial"]')?.focus({ preventScroll: true });
     } else if (changed || lessonAdvanced) {
       const step = api.tutorialStep === null ? null : api.tutorialSteps[api.tutorialStep];
-      const tutorialTarget = mode === 'tutorial' && step?.requiresAction !== false ? document.querySelector<HTMLElement>(step?.target || '') : null;
-      const tutorialNext = step?.requiresAction === false ? tutorialPanel.querySelector<HTMLElement>('[data-action="next-tutorial"]') : null;
-      const replayTarget = mode === 'settings' && api.tutorialStep === 8 ? this.element('modal-content').querySelector<HTMLElement>('[data-action="tutorial"]') : null;
+      const tutorialTarget = mode === 'tutorial' && step?.kind === 'practice' ? document.querySelector<HTMLElement>(step.target) : null;
+      const tutorialNext = step && step.kind !== 'practice' ? tutorialPanel.querySelector<HTMLElement>('[data-action="next-tutorial"]') : null;
       const targetButton = tutorialTarget?.closest<HTMLElement>('button,[tabindex="0"]') || tutorialTarget?.querySelector<HTMLElement>('button:not(:disabled),[tabindex="0"]') || tutorialTarget;
-      (targetButton || replayTarget || tutorialNext || this.element('modal-content').querySelector('button:not(:disabled),select') as HTMLElement || tutorialPanel.querySelector<HTMLElement>('[data-action="next-tutorial"],[data-action="skip-tutorial"]') || this.element('close-modal')).focus({ preventScroll: true });
+      (targetButton || tutorialNext || this.element('modal-content').querySelector('button:not(:disabled),select') as HTMLElement || tutorialPanel.querySelector<HTMLElement>('[data-action="next-tutorial"],[data-action="skip-tutorial"]') || this.element('close-modal')).focus({ preventScroll: true });
     }
     this.renderedTutorialStep = api.tutorialStep;
     this.renderedTutorialCompletedStep = taskComplete ? api.tutorialStep : null;
@@ -729,11 +794,18 @@ export class KichenBridge {
     if (this.api) this.update(this.api);
   }
 
+  private openStation(stoveId: number, trigger: HTMLElement) {
+    this.stationId = stoveId;
+    this.api?.playCookwareSfx();
+    void vibrate('medium', 120);
+    this.open('station', trigger);
+  }
+
   private close() {
     const api = this.api!;
     if (this.activeMode === 'sellout') return;
     if (api.tutorialStep !== null) { this.finishTutorialPractice(); return; }
-    if (this.activeMode === 'exit') { api.cancelExit(); return; }
+    if (this.activeMode === 'exit' || this.activeMode === 'tutorial-confirm') { api.cancelRoundConfirmation(); return; }
     if (this.activeMode === 'results') { api.returnHome(); return; }
     if (this.activeMode === 'settings') api.closeSettings();
     this.localMode = null;
@@ -752,7 +824,7 @@ export class KichenBridge {
       const step = api.tutorialStep;
       if (button.disabled) return;
       if (button.dataset.action === 'next-tutorial') {
-        if (this.tutorialCompletedStep === step || api.tutorialSteps[step].requiresAction === false) this.moveToNextPracticeStep();
+        if (this.tutorialCompletedStep === step || api.tutorialSteps[step].kind !== 'practice') this.moveToNextPracticeStep();
         return;
       }
       if (button.dataset.action === 'skip-tutorial') {
@@ -789,9 +861,8 @@ export class KichenBridge {
       if (step === 3 && button.dataset.stove) {
         const stove = api.state.stoves.find(item => item.id === Number(button.dataset.stove));
         if (stove?.isInstalled && !stove.isCooking && !stove.isDone) {
-          this.stationId = stove.id; this.tutorialStationPeek = true;
-          api.playCookwareSfx();
-          this.open('station', button);
+          this.tutorialStationPeek = true;
+          this.openStation(stove.id, button);
           if (this.tutorialCompletedStep !== step) this.completePracticeStep(tr('非常棒！', api.language), '#modal');
           return;
         }
@@ -799,15 +870,6 @@ export class KichenBridge {
       if (step === 6 && button.id === 'pause') {
         const paused = api.togglePause();
         if (this.tutorialCompletedStep !== step && paused) this.completePracticeStep(tr('非常棒！时间已暂停', api.language));
-        return;
-      }
-      if (step === 7 && button.id === 'settings') {
-        this.tutorialSettingsPeek = true; this.localMode = null;
-        api.openSettings(); this.completePracticeStep(tr('非常棒！', api.language), '#modal');
-        return;
-      }
-      if (button.dataset.action === 'tutorial') {
-        if (step === 8 && this.tutorialCompletedStep !== step) this.completePracticeStep(tr('非常棒！', api.language));
         return;
       }
       // Only the highlighted practice action should reach the real game handlers.
@@ -845,7 +907,7 @@ export class KichenBridge {
       const stove = api.state.stoves.find(item => item.id === Number(button.dataset.stove));
       if (!stove) return;
       if (!stove.isInstalled) api.buildStove(stove.id);
-      else { api.playCookwareSfx(); this.stationId = stove.id; this.open('station', button); }
+      else this.openStation(stove.id, button);
       return;
     }
     const [action, id] = (button.dataset.action || '').split(':');
@@ -855,9 +917,10 @@ export class KichenBridge {
       case 'bgm': api.toggleBgm(); break;
       case 'sound': api.toggleSound(); break;
       case 'language': api.changeLanguage(api.language === 'zh' ? 'en' : 'zh'); break;
-      case 'tutorial': this.localMode = null; api.restartTutorial(); break;
+      case 'tutorial': this.localMode = null; api.requestRoundConfirmation('tutorial'); break;
+      case 'begin-tutorial-replay': api.startTutorialReplay(); break;
       case 'next-tutorial': api.nextTutorial(); break;
-      case 'exit': this.localMode = null; api.requestExit(); break;
+      case 'exit': this.localMode = null; api.requestRoundConfirmation('restart'); break;
       case 'confirm-take-down':
         if (this.pendingRecipeId) api.takeRecipeOffMenu(this.pendingRecipeId);
         this.pendingRecipeId = null; this.localMode = null; this.update(api); break;

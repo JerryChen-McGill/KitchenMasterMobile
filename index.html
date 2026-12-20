@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#bd653b">
   <title>厨房大师 · 中餐厅</title>
   <style>
+    @font-face {
+      font-family:"Smiley Sans";
+      src:url("./assets/fonts/SmileySans-Oblique.ttf.woff2") format("woff2");
+      font-style:oblique;
+      font-weight:400;
+      font-display:swap;
+    }
     :root {
       --ink:#48250f; --outline:#5d301b; --edge:#b87b48;
       --cream:#fff0d1; --cream-light:#fff9e8; --cream-shade:#f8dca9;
@@ -13,6 +20,7 @@
       --gold:#ffdb50; --gold-deep:#ee9b12; --green:#69c84a; --green-dark:#367e2d;
       --red:#e72f28; --blue:#42b4e5; --chalk:#283d3a;
       --font-small:23px; --font-body:27px; --font-label:30px; --font-title:34px; --font-large:38px; --font-modal:42px;
+      --font-display:"Smiley Sans","Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
       --radius-sm:16px; --radius-md:24px; --radius-lg:36px; --radius-bubble:44px;
       --line-thin:2px; --line:3px; --line-heavy:4px;
       --ui-press-down:80ms; --ui-release:520ms; --ui-hover:200ms; --ui-focus:160ms; --ui-state:260ms; --ui-flip:420ms;
@@ -22,7 +30,7 @@
     }
     * { box-sizing:border-box; }
     html,body { margin:0; min-height:100%; }
-    body { color:var(--ink); background:#462817; font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; font-weight:800; }
+    body { color:var(--ink); background:#462817; font-family:"Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; font-weight:800; }
     button { font:inherit; color:inherit; cursor:pointer; border:0; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
     button:disabled { cursor:default; }
     svg { width:1em; height:1em; display:block; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
@@ -37,17 +45,8 @@
     .ui-focus { outline:4px solid transparent; outline-offset:6px; }
     .ui-focus:focus-visible { outline-color:var(--ui-focus-ring); outline-offset:2px; }
     @media(hover:hover) { .ui-press:hover:not(:disabled) { filter:brightness(1.065); } }
-    .topbar { height:76px; display:flex; align-items:center; padding:8px 20px; gap:16px; position:relative; z-index:10; background:linear-gradient(100deg,var(--cream),#fce7d2); border-bottom:var(--line) solid var(--edge); box-shadow:0 2px 0 #fff8; }
-    .brand { display:flex; align-items:center; gap:16px; margin-right:12px; font-size:var(--font-label); white-space:nowrap; }
-    .shop-sign { display:grid; place-items:center; height:54px; width:64px; background:linear-gradient(var(--cream-light),var(--cream-shade)); border:var(--line-thin) solid var(--edge); border-radius:var(--radius-sm); box-shadow:0 3px 0 #bd7c4555,inset 0 0 0 3px #fff8; }
-    .shop-sign svg { width:54px; height:48px; stroke:var(--outline); stroke-width:1.5; }
-    .stat { height:56px; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 16px; border:var(--line-thin) solid var(--edge); border-radius:var(--radius-sm); background:linear-gradient(var(--cream-light),var(--cream-shade)); box-shadow:inset 0 0 0 3px #fff9,0 3px 0 #c68a5b55; font-size:var(--font-title); white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .money { color:#8b5a00; width:152px; min-width:152px; padding-inline:10px; font-family:Arial,sans-serif; font-weight:900; }
-    .reputation { color:#da2822; width:122px; min-width:122px; padding-inline:10px; font-family:Arial,sans-serif; font-weight:700; }
-    .reputation svg { width:30px; height:30px; fill:var(--red); stroke:var(--red); }
-    .pause-button { width:64px; height:56px; margin-left:auto; display:grid; place-items:center; border:var(--line-thin) solid #9e6946; border-radius:var(--radius-sm); background:linear-gradient(#fffdf4,#fbe7cf); box-shadow:inset 0 0 0 3px #fff9,0 3px 0 #c58b5b66; color:#332a25; }
-    .pause-button svg { width:32px; height:32px; fill:currentColor; stroke-width:3; }
-    .scene { height:630px; position:relative; background:#c9ce82; }
+    .game { --hud-height:128px; }
+    .scene { height:calc(714px - var(--hud-height)); position:relative; background:#c9ce82; }
     .scene::before { content:""; position:absolute; inset:0; background:url('./assets/restaurant-interior-soft-extended.jpg') center 23% / cover no-repeat; }
     .scene::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(transparent 75%,#f8c18c3b); }
     .menu-button { position:absolute; top:8px; right:18px; z-index:5; width:174px; height:70px; padding:0 24px 0 20px; border:var(--line) solid #85512b; border-radius:20px; background:linear-gradient(var(--cream-light),#ffe8bb); box-shadow:inset 0 0 0 3px #fff9,0 4px 0 #cf8a4d; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:var(--font-label); }
@@ -142,7 +141,19 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-hud-clock" viewBox="0 0 24 24">
+      <path d="M10 4V2h4v2m4 2 1.6-1.5" fill="none" stroke="#765941"/>
+      <circle cx="12" cy="13" r="9" fill="#a5b5bf" stroke="#765941"/>
+      <circle cx="12" cy="13" r="6.7" fill="#fff7e3" stroke="#e6cbae" stroke-width="1"/>
+      <path d="M12 9v4h3.8" fill="none" stroke="#ba6025" stroke-width="1.6"/>
+    </symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9.8 2-.5 2a8 8 0 0 0-1.8 1L5.6 4.5 3.4 8.3 5 9.7a8 8 0 0 0 0 2.2l-1.6 1.4 2.2 3.8 1.9-.5a8 8 0 0 0 1.8 1l.5 2h4.4l.5-2a8 8 0 0 0 1.8-1l1.9.5 2.2-3.8-1.6-1.4a8 8 0 0 0 0-2.2l1.6-1.4-2.2-3.8-1.9.5a8 8 0 0 0-1.8-1l-.5-2Z"/><circle cx="12" cy="10.8" r="3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M4 8c4.8 1.5 11.2 1.5 16 0M4 16c4.8-1.5 11.2-1.5 16 0"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M8 17V6l11-3v11M8 9l11-3"/><ellipse cx="5.4" cy="17.8" rx="2.8" ry="2" fill="currentColor"/><ellipse cx="16.4" cy="14.8" rx="2.8" ry="2" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9q3 3 0 6m2.8-9q5 6 0 12"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 6h9c2 0 3.4 1.7 4 3.6l1.4 5c1.1 4.4-2.2 4.8-4.3 2.7L15 15H9l-2.6 2.3c-2.1 2.1-5.4 1.7-4.3-2.7l1.4-5C4.1 7.7 5.5 6 7.5 6Z"/><path d="M6 10.5h4m-2-2v4m7.5-2h.1m2.4 2h.1"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 9A8.4 8.4 0 0 0 4 10m16-6v5h-5m-11 6a8.4 8.4 0 0 0 16-1M4 20v-5h5"/></symbol>
+    <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3.8 3.2 8.5 10M6.4 1.6l4.3 6.6m-9.5-3.3L5 10.7c1.4 2 3.3 1.6 5.2 0l9.5 10.7M22 3.1c-3.2-2.5-8.9 4.9-5.7 7.5 3.1 2.5 8.8-5 5.7-7.5zm-5.7 7.5L7.2 22"/></symbol>
   </svg>
   <main class="viewport">
     <div class="frame" id="frame">
@@ -168,13 +179,25 @@
             </div>
           </div>
         </section>
-        <header class="topbar">
-          <div class="brand"><span>厨房大师</span></div>
-          <div class="stat money" aria-label="资金"><span>￥</span><span id="money">140.0</span></div>
-          <div class="stat reputation" aria-label="人气 100%"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span class="reputation-value"><span class="reputation-current">100%</span><span class="reputation-cap" hidden></span></span></div>
-          <div class="stat timer" id="timer" role="timer" aria-label="剩余营业时间 8:00"><svg aria-hidden="true"><use href="#i-clock"/></svg><span id="time-left">8:00</span><span class="shift-warning" id="shift-warning" role="status" aria-live="polite"></span></div>
-          <button class="pause-button ui-press ui-focus" id="pause" aria-label="暂停游戏" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
-          <button class="settings-button ui-press ui-focus" id="settings" aria-label="游戏设置" aria-haspopup="dialog" aria-expanded="false"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
+        <header class="topbar" aria-label="餐厅状态">
+          <div class="brand"><img id="header-brand" src="./assets/kitchen-master-header-logo.png" width="397" height="254" alt="厨房大师"></div>
+          <div class="hud-readouts">
+            <div class="stat money" role="group" aria-label="资金 100">
+              <img class="hud-coin" src="./assets/hud-coin.png" width="118" height="118" alt="" aria-hidden="true">
+              <span class="money-value">￥<span id="money">100</span></span>
+            </div>
+            <div class="stat reputation" role="group" aria-label="人气 100%">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <defs><linearGradient id="hud-heart-fill" x2="0" y2="1"><stop stop-color="#ff7967"/><stop offset="1" stop-color="#e02c32"/></linearGradient></defs>
+                <path class="hud-heart" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>
+                <path class="hud-heart-shine" d="M5 8.5c.2-1.4 1.4-2.6 2.8-2.7"/>
+              </svg>
+              <span class="reputation-value"><span class="reputation-current">100%</span><span class="reputation-cap" hidden></span></span>
+            </div>
+            <div class="stat timer" id="timer" role="timer" aria-label="剩余营业时间 8:00"><svg aria-hidden="true"><use href="#i-hud-clock"/></svg><span id="time-left">8:00</span><span class="shift-warning" id="shift-warning" role="status" aria-live="polite"></span></div>
+          </div>
+          <button type="button" class="hud-control pause-button ui-press ui-focus" id="pause" aria-label="暂停游戏" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+          <button type="button" class="hud-control settings-button ui-press ui-focus" id="settings" aria-label="游戏设置" aria-haspopup="dialog" aria-expanded="false"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
         </header>
         <section class="scene" aria-label="顾客与点单">
           <button class="menu-button ui-press ui-focus" id="menu" aria-controls="inline-menu-panel" aria-expanded="false" aria-label="展开菜单"><span class="menu-button-label" id="menu-button-label">菜单</span><span class="menu-toggle-mark" id="menu-toggle-mark" aria-hidden="true">+</span></button>

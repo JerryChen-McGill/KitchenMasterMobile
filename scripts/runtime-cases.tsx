@@ -91,7 +91,19 @@ assert.match(live,/\.ingredient-grid \{[^}]*height:391px[^}]*grid-template-colum
 assert.match(live,/\.freezer-base \{[^}]*height:42px/);
 assert.match(live,/\.frame \{[^}]*height:1635px/);
 assert.match(live,/restaurant-interior-soft-extended\.jpg/);
+// These four dish illustrations were intentionally enlarged for this project.
+// Keep them as project overrides instead of reverting to the older Kichen UI artwork.
+const enlargedDishArt = new Set([
+  'cabbage-tofu-soup.png',
+  'chicken-noodle-soup.png',
+  'kung-pao-chicken.png',
+  'tomato-egg.png',
+]);
 for (const name of readdirSync(join(source, 'assets'))) {
+  if (enlargedDishArt.has(name)) {
+    assert.ok(readFileSync(join(project, 'public', 'assets', name)).length > 0, `Enlarged dish art ${name} must exist`);
+    continue;
+  }
   assert.deepEqual(readFileSync(join(project, 'public', 'assets', name)), readFileSync(join(source, 'assets', name)), `Kichen UI asset ${name} changed`);
 }
 console.log('PASS original ingredient content layout and source artwork preserved; freezer frame and background extension applied');

@@ -93,7 +93,7 @@ export function makeGameMirror(output: HTMLCanvasElement) {
       root.appendChild(clone);
       const style = document.createElement('style');
       style.textContent = css + ' .scene::before{background-image:url(' + inline(background,1440) +
-        ')} .ingredient-turn,.ingredient-back{transform:none!important} .game{font:800 27px "Microsoft YaHei",sans-serif;color:var(--ink)} *{animation:none!important;transition:none!important}';
+        ')} .ingredient-turn,.ingredient-back{transform:none!important} .game{font:800 27px "Source Han Sans SC","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;color:var(--ink)} *{animation:none!important;transition:none!important}';
       root.prepend(style);
       const xml = new XMLSerializer().serializeToString(root);
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" style="width:'+output.width+'px;height:'+output.height+'px" width="'+output.width+'" height="'+output.height+
