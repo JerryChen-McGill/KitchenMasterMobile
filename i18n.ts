@@ -41,7 +41,7 @@ const english: Record<string, string> = {
   '暂停和设置': 'Pause and Settings', '人气旁显示剩余营业时间。点击旁边的暂停按钮可暂停或继续，右上角齿轮打开语言、音乐和音效设置。': 'The remaining time is next to popularity. Pause or resume with the adjacent button. The top-right gear opens language, music and sound settings.',
   '番茄': 'Tomato', '食材': 'Ingredients', '食材冷藏柜': 'Ingredient Fridge', '冷藏温度': 'Cold Storage', '商用冷藏设备': 'Commercial Fridge', '运行中': 'Running', '库存为零': 'Out of stock',
   '大米': 'Rice', '猪肉': 'Pork', '鸡肉': 'Chicken', '鸡蛋': 'Egg', '豆腐': 'Tofu', '葱': 'Scallion', '花生': 'Peanut', '白菜': 'Napa Cabbage', '面条': 'Noodles',
-  '资金': 'Funds', '设置': 'Settings', '游戏设置': 'Game Settings', '语言': 'Language', '选择游戏显示语言': 'Choose the game language', '背景音乐': 'Background Music', '音效': 'Sound Effects', '已关闭': 'Off', '已开启': 'On', '游戏教程': 'Game Guide', '查看经营操作说明': 'View restaurant controls', '暂停游戏': 'Pause game',
+  '资金': 'Funds', '设置': 'Settings', '游戏设置': 'Game Settings', '语言': 'Language', '选择游戏显示语言': 'Choose the game language', '背景音乐': 'Background Music', '音效': 'Sound Effects', '显示点击位置': 'Show touch position', '已关闭': 'Off', '已开启': 'On', '游戏教程': 'Game Guide', '查看经营操作说明': 'View restaurant controls', '暂停游戏': 'Pause game',
   '炒制': 'Stir-fry', '煮制': 'Boil', '炒锅': 'Wok', '煮锅': 'Cooking Pot', '高压锅': 'Pressure Cooker',
   '用于炒制菜品': 'For stir-fried dishes', '用于煮制菜品': 'For boiled dishes', '煮制时间减半，优先分配': 'Halves boiling time; assigned first when idle.',
   '选择锅具。换下的锅具会存回仓库。': 'Choose cookware. Removed pots return to stock.', '使用中': 'In use', '装备': 'Equip', '购买并装备': 'Buy & equip', '撤下当前锅具': 'Remove cookware', '取消制作': 'Cancel cooking',

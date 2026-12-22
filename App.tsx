@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { KichenBridge } from './KichenBridge';
+import { initTouchIndicator } from './touchIndicator';
 import { useKitchenGame } from './useKitchenGame';
 import './logic.css';
 
@@ -9,7 +10,8 @@ export default function App() {
 
   useLayoutEffect(() => {
     bridge.current = new KichenBridge();
-    return () => { bridge.current?.destroy(); bridge.current = null; };
+    const destroyTouchIndicator = initTouchIndicator();
+    return () => { destroyTouchIndicator(); bridge.current?.destroy(); bridge.current = null; };
   }, []);
 
   useLayoutEffect(() => { bridge.current?.update(game); });

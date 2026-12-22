@@ -4,6 +4,7 @@ import { GAME_STAGE_HEIGHT, SHIFT_BELL_TIME, SHIFT_URGENT_TIME } from './constan
 import { tr } from './i18n';
 import { CUSTOMER_PORTRAITS, getMaxCustomers, getPopularityCap } from './customerRoster';
 import { vibrate } from './kitchenHaptics';
+import { isTouchIndicatorEnabled, setTouchIndicatorEnabled } from './touchIndicator';
 
 declare global {
   interface Window { BetterUI?: { init(scope: Document | HTMLElement): { destroy(): void } } }
@@ -650,6 +651,7 @@ export class KichenBridge {
             ${settingsButton('language', 'globe', text('语言'), api.language === 'zh' ? '中文' : 'English')}
             ${settingsButton('bgm', 'music', text('背景音乐'), audioState(!api.isBgmMuted), !api.isBgmMuted)}
             ${settingsButton('sound', 'sound', text('音效'), audioState(!api.isMuted), !api.isMuted)}
+            ${settingsButton('touch-indicator', 'touch', text('显示点击位置'), audioState(isTouchIndicatorEnabled()), isTouchIndicatorEnabled())}
           </div>
           <div class="settings-actions">
             ${settingsButton('tutorial', 'gamepad', text('游戏教程'))}
@@ -916,6 +918,7 @@ export class KichenBridge {
       case 'close': this.close(); break;
       case 'bgm': api.toggleBgm(); break;
       case 'sound': api.toggleSound(); break;
+      case 'touch-indicator': setTouchIndicatorEnabled(!isTouchIndicatorEnabled()); this.update(api); break;
       case 'language': api.changeLanguage(api.language === 'zh' ? 'en' : 'zh'); break;
       case 'tutorial': this.localMode = null; api.requestRoundConfirmation('tutorial'); break;
       case 'begin-tutorial-replay': api.startTutorialReplay(); break;

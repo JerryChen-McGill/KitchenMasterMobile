@@ -444,6 +444,7 @@ html[lang="en"] .settings-list .logic-button { font-size:32px; }
 .settings-switch::before { content:""; position:absolute; top:3px; left:3px; width:42px; height:42px; border-radius:50%; background:linear-gradient(#fffefa,#f1ebdf); box-shadow:0 2px 5px #4b321b54; transition:transform var(--ui-state) var(--ui-ease-out); }
 .settings-list [aria-checked="true"] .settings-switch { border-color:#5b942b; background:linear-gradient(#91d44f,#75b736); }
 .settings-list [aria-checked="true"] .settings-switch::before { transform:translateX(54px); }
+.touch-indicator { position:fixed; z-index:999999; width:42px; height:42px; border:3px solid rgba(255,50,50,.95); border-radius:50%; background:rgba(255,50,50,.22); box-shadow:0 0 8px rgba(255,50,50,.3); transform:translate(-50%,-50%); pointer-events:none; }
 .settings-actions .logic-button { grid-template-columns:50px minmax(0,1fr) auto; grid-gap:16px; min-height:112px; padding:16px 20px; }
 .settings-actions svg { height:50px; }
 .settings-actions [data-action="exit"] { border-color:#e0a088; background:linear-gradient(#fff3ea,#fedccd); color:#793725; }
